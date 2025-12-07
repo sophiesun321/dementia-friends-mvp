@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>领取证书 - 认知症好朋友</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="container">
+        <a href="index.html" class="back-btn">← 返回首页</a>
+
+        <header>
+            <h1>🎓 领取证书</h1>
+            <p class="subtitle">填写您的姓名，生成专属证书</p>
+        </header>
+
+        <main>
+            <div id="name-input-section">
+                <div class="welcome-text">
+                    <p id="activity-info">正在加载活动信息...</p>
+                </div>
+
+                <form id="name-form">
+                    <div class="form-group">
+                        <label for="participant-name">您的姓名 *</label>
+                        <input type="text" id="participant-name" placeholder="请输入您的真实姓名" required>
+                    </div>
+
+                    <div class="button-group">
+                        <button type="submit" class="btn btn-primary">
+                            <span class="btn-text">生成我的证书</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <div id="certificate-section" style="display: none;">
+                <div class="certificate" id="certificate">
+                    <div class="certificate-title">
+                        认知症好朋友证书
+                    </div>
+                    <div class="certificate-content">
+                        兹证明
+                    </div>
+                    <div class="certificate-name" id="cert-name">
+                        张三
+                    </div>
+                    <div class="certificate-content">
+                        参加了
+                    </div>
+                    <div class="certificate-activity" id="cert-activity">
+                        活动名称
+                    </div>
+                    <div class="certificate-content">
+                        成为认知症好朋友，关爱认知症患者
+                    </div>
+                    <div class="certificate-date">
+                        <p>讲师：<span id="cert-instructor"></span></p>
+                        <p>地点：<span id="cert-location"></span></p>
+                        <p>日期：<span id="cert-date"></span></p>
+                    </div>
+                </div>
+
+                <div class="button-group">
+                    <button class="btn btn-secondary" onclick="saveCertificateAsImage()">
+                        💾 保存证书
+                    </button>
+                    <button class="btn btn-primary" onclick="shareCertificate()">
+                        📤 分享证书
+                    </button>
+                </div>
+
+                <div class="button-group" style="margin-top: 20px;">
+                    <button class="btn btn-small" onclick="location.reload()" style="background: #f0f0f0; color: #666;">
+                        重新填写
+                    </button>
+                    <button class="btn btn-small" onclick="location.href='index.html'" style="background: #f0f0f0; color: #666;">
+                        返回首页
+                    </button>
+                </div>
+            </div>
+
+            <div id="error-section" style="display: none; text-align: center;">
+                <p style="color: #f5576c; font-size: 18px; margin: 20px 0;">❌ 活动不存在或链接已失效</p>
+                <button class="btn btn-primary" onclick="location.href='index.html'">
+                    返回首页
+                </button>
+            </div>
+        </main>
+
+        <footer>
+            <p>&copy; 2025 认知症好朋友</p>
+        </footer>
+    </div>
+
+    <script src="js/main.js"></script>
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+    <script>
+        let currentActivity = null;
+        let currentCertificate = null;
+
+        // 页面加载时获取活动信息
+        window.addEventListener('DOMContentLoaded', function() {
+            const activityId = getActivityId();
+
+            if (!activityId) {
+                showError();
+                return;
+            }
+
+            // 从存储中获取活动信息
+            currentActivity = Storage.getActivity(activityId);
+
+            if (!currentActivity) {
+                showError();
+                return;
+            }
+
+            // 显示活动信息
+            displayActivityInfo();
+        });
+
+        // 显示活动信息
+        function displayActivityInfo() {
+            const infoText = `
+                <strong>${currentActivity.name}</strong><br>
+                讲师：${currentActivity.instructor}<br>
+                ${currentActivity.location ? `地点：${currentActivity.location}<br>` : ''}
+                ${currentActivity.date ? `日期：${formatDate(currentActivity.date)}` : ''}
+            `;
+            document.getElementById('activity-info').innerHTML = infoText;
+        }
+
+        // 显示错误信息
+        function showError() {
+            document.getElementById('name-input-section').style.display = 'none';
+            document.getElementById('error-section').style.display = 'block';
+        }
+
+        // 表单提交处理
+        document.getElementById('name-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const participantName = document.getElementById('participant-name').value.trim();
+
+            if (!participantName) {
+                alert('请输入您的姓名');
+                return;
+            }
+
+            // 生成证书
+            generateCertificate(participantName);
+        });
+
+        // 生成证书
+        function generateCertificate(participantName) {
+            // 填充证书信息
+            document.getElementById('cert-name').textContent = participantName;
+            document.getElementById('cert-activity').textContent = currentActivity.name;
+            document.getElementById('cert-instructor').textContent = currentActivity.instructor;
+            document.getElementById('cert-location').textContent = currentActivity.location || '线上';
+            document.getElementById('cert-date').textContent = currentActivity.date ? formatDate(currentActivity.date) : formatDate(new Date());
+
+            // 创建证书记录
+            currentCertificate = {
+                id: generateId(),
+                activityId: currentActivity.id,
+                activityName: currentActivity.name,
+                participantName: participantName,
+                instructor: currentActivity.instructor,
+                location: currentActivity.location,
+                date: currentActivity.date || new Date().toISOString(),
+                createdAt: new Date().toISOString()
+            };
+
+            // 保存证书
+            Storage.saveCertificate(currentCertificate);
+
+            // 显示证书
+            document.getElementById('name-input-section').style.display = 'none';
+            document.getElementById('certificate-section').style.display = 'block';
+        }
+
+        // 保存证书为图片
+        function saveCertificateAsImage() {
+            const certificate = document.getElementById('certificate');
+
+            html2canvas(certificate, {
+                scale: 2,
+                backgroundColor: '#ffffff'
+            }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = `认知症好朋友证书-${currentCertificate.participantName}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+                alert('证书已保存到您的设备！');
+            }).catch(err => {
+                console.error('保存失败:', err);
+                alert('保存失败，请截屏保存证书');
+            });
+        }
+
+        // 分享证书
+        function shareCertificate() {
+            if (navigator.share) {
+                const certificate = document.getElementById('certificate');
+
+                html2canvas(certificate, {
+                    scale: 2,
+                    backgroundColor: '#ffffff'
+                }).then(canvas => {
+                    canvas.toBlob(blob => {
+                        const file = new File([blob], '认知症好朋友证书.png', { type: 'image/png' });
+                        navigator.share({
+                            title: '认知症好朋友证书',
+                            text: `我获得了"${currentActivity.name}"的认知症好朋友证书！`,
+                            files: [file]
+                        }).catch(err => {
+                            console.log('分享取消或失败');
+                        });
+                    });
+                });
+            } else {
+                alert('您的浏览器不支持分享功能，请使用"保存证书"后手动分享');
+            }
+        }
+    </script>
+</body>
+</html>
